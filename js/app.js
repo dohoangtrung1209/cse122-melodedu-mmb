@@ -33,11 +33,13 @@ const PAGES = {
   'admin-classes': { file: 'admin-class-management.html', name: 'Lớp & phân công', kicker: 'QUẢN LÝ HỆ THỐNG', minRole: 'admin' }
 };
 const PAGE = PAGES[document.body.dataset.page] ? document.body.dataset.page : 'home';
+window.PAGES = PAGES;
 const ROLE_LABELS = { student: 'Học sinh', teacher: 'Giáo viên', admin: 'Quản trị viên' };
 const TRACK_LABELS = { vocal: 'Thanh nhạc', piano: 'Piano', drums: 'Trống' };
 
 let currentUser = null;
 let progress = loadProgress();
+Object.defineProperty(window, 'progress', { get: () => progress });
 let currentLesson = Number.isInteger(progress.lastLesson) ? clamp(progress.lastLesson, 0, 5) : 0;
 let learnTrack = 'vocal';
 let practiceMode = 'single';
@@ -1500,6 +1502,7 @@ function logoutUser() {
   currentUser = null;
   reloadProgressForUser();
   closeDialogs();
+  document.dispatchEvent(new CustomEvent('melodedu:authchange'));
   showToast('Đã đăng xuất.');
   if (PAGES[PAGE].minRole) { location.href = PAGES.home.file; return; }
   refreshPage();
@@ -2633,6 +2636,7 @@ async function submitAuth(event) {
     }
     reloadProgressForUser();
     applyAuthState();
+    document.dispatchEvent(new CustomEvent('melodedu:authchange'));
     closeDialogs();
     refreshPage();
   } catch (e) {
@@ -3175,6 +3179,8 @@ async function initialize() {
   });
   const apiStatus = window.MelodEduAPI && typeof window.MelodEduAPI.status === 'function' ? window.MelodEduAPI.status() : null;
   renderApiStatusBanner(apiStatus && apiStatus.usingFallback ? apiStatus.lastError : null);
+  // Đồng bộ lại UI sau khi main.js (Người 3) khởi tạo xong ở DOMContentLoaded.
+  setTimeout(() => { if (typeof window.applyAuthState === 'function') applyAuthState(); }, 0);
 }
 
 initialize();

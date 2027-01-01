@@ -576,6 +576,33 @@
     } catch (cause) {
       throw createError('STORAGE_UNAVAILABLE', 'Không thể lưu dữ liệu vào LocalStorage (bộ nhớ trình duyệt đầy hoặc đang bị chặn).', { cause });
     }
+    syncLegacyMirrors();
+  }
+
+  // Bản sao tương thích cho main.js / modules/auth.js / modules/loading.js (Người 3):
+  // các module này đọc trực tiếp khóa cũ melodedu-users-v1 và melodedu-content-v1.
+  function buildLegacyContentMirror() {
+    const db = cache || {};
+    const submissions = (db.submissions || []).map((item) => ({
+      ...clone(item),
+      studentId: item.userId || item.studentId || '',
+      title: item.title || item.kind || 'Bài tập',
+      grade: item.status === 'pending' ? null : (typeof item.score === 'number' ? Math.round(item.score / 10) : null)
+    }));
+    return {
+      songs: clone(db.songs || []),
+      listening: clone(db.listening || []),
+      lessons: clone(db.lessons || []),
+      suggestions: clone(db.suggestions || []),
+      submissions,
+      catalog: normalizeCatalog(db.catalog)
+    };
+  }
+
+  function syncLegacyMirrors() {
+    if (!cache || !global.localStorage) return;
+    try { global.localStorage.setItem(LEGACY.users, JSON.stringify(cache.users || [])); } catch { /* mirror tương thích, không chặn luồng chính */ }
+    try { global.localStorage.setItem(LEGACY.content, JSON.stringify(buildLegacyContentMirror())); } catch { /* mirror tương thích, không chặn luồng chính */ }
   }
 
   function peekCache() {
@@ -810,6 +837,7 @@
       }
     }
 
+    syncLegacyMirrors();
     ready = true;
     emit('melodedu:api-ready', statusDetail());
     return statusDetail();
